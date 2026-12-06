@@ -337,23 +337,27 @@ function restrictRegion(){
   setTimeout(() => {
     const screen = document.createElement('div');
     screen.setAttribute('role','alert');
-    screen.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#171410;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:#ff4141;font-family:system-ui,sans-serif';
-    const cross = document.createElement('div'); cross.textContent='✕'; cross.style.cssText='font-size:clamp(120px,40vw,240px);font-weight:900;line-height:1';
-    const title = document.createElement('h1'); title.textContent='ДОСТУП ОГРАНИЧЕН'; title.style.cssText='font-size:clamp(22px,6vw,36px);margin:20px 0 8px';
-    const sub = document.createElement('p'); sub.textContent='ACCESS RESTRICTED';
-    screen.append(cross,title,sub); document.body.appendChild(screen); document.body.style.overflow='hidden';
+    screen.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#000;color:#f4f4f5;overflow:auto;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;padding:24px;box-sizing:border-box';
+    screen.innerHTML='<div style="width:100%;max-width:420px;margin:auto"><div style="display:flex;justify-content:space-between;gap:10px;font-size:10px;letter-spacing:1px;font-weight:700;padding-bottom:14px;border-bottom:1px solid #a41d24"><span style="color:#ff3939">■ ACCESS CONTROL</span><span style="color:#92929a">STATUS: DENIED</span></div><div style="text-align:center;padding:30px 0 25px"><svg aria-hidden="true" viewBox="0 0 160 160" style="width:min(42vw,170px);height:auto;display:block;margin:0 auto 22px"><path d="M5 35V5H35M125 5H155V35M155 125V155H125M35 155H5V125" fill="none" stroke="#6e1616" stroke-width="3"/><path d="M35 35L125 125M125 35L35 125" stroke="#ff3030" stroke-width="23"/></svg><div style="color:#ff3030;font-size:clamp(36px,12vw,54px);font-weight:850;letter-spacing:5px;line-height:1">DENIED</div><h1 style="font-size:clamp(19px,5vw,24px);font-weight:750;margin:18px 0 10px;line-height:1.25;color:#f4f4f5">ДОСТУП ЗАБЛОКИРОВАН</h1><p style="font-size:13px;color:#999;margin:0">Региональная политика сервиса</p></div><div style="border-top:1px solid #a41d24;padding:18px 0;display:flex;align-items:center;gap:14px"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" style="flex:none"><path d="M10 2H22L30 10V22L22 30H10L2 22V10Z" fill="none" stroke="#ff3030" stroke-width="2"/><path d="M16 8V18M16 23V24" stroke="#ff3030" stroke-width="3" stroke-linecap="round"/></svg><div><div style="color:#ff4545;font-size:13px;font-weight:700;letter-spacing:1px">VPN / PROXY</div><div style="color:#b1b1b1;font-size:13px;margin-top:5px">Обход блокировки запрещён.</div></div></div><div style="text-align:center;color:#85858a;font:10px monospace;letter-spacing:1px;padding-top:16px">REGION_RESTRICTED</div></div>';
+    document.body.appendChild(screen); document.body.style.overflow='hidden';
     try {
       if (restrictionAudio && restrictionAudio.state === 'running') {
         const t = restrictionAudio.currentTime + 0.015;
-        [[0,620,420,.18],[.23,420,250,.43]].forEach(([offset,high,low,duration])=>{
-          const osc=restrictionAudio.createOscillator(), gain=restrictionAudio.createGain();
+        [[0,310,175,.22],[.29,230,105,.42]].forEach(([offset,high,low,duration])=>{
           const start=t+offset, end=start+duration;
-          osc.type='triangle'; osc.frequency.setValueAtTime(high,start); osc.frequency.exponentialRampToValueAtTime(low,end);
-          gain.gain.setValueAtTime(.001,start); gain.gain.linearRampToValueAtTime(.13,start+.015); gain.gain.exponentialRampToValueAtTime(.001,end);
-          osc.connect(gain); gain.connect(restrictionAudio.destination); osc.start(start); osc.stop(end+.01);
+          const gain=restrictionAudio.createGain();
+          gain.gain.setValueAtTime(.001,start);
+          gain.gain.linearRampToValueAtTime(.14,start+.008);
+          gain.gain.exponentialRampToValueAtTime(.001,end);
+          gain.connect(restrictionAudio.destination);
+          const osc=restrictionAudio.createOscillator();
+          osc.type='sawtooth'; osc.frequency.setValueAtTime(high,start); osc.frequency.exponentialRampToValueAtTime(low,end);
+          const filter=restrictionAudio.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=1700;
+          osc.connect(filter); filter.connect(gain); osc.start(start); osc.stop(end+.01);
+          const bass=restrictionAudio.createOscillator(), bg=restrictionAudio.createGain(); bass.type='triangle'; bass.frequency.setValueAtTime(high/2,start); bass.frequency.exponentialRampToValueAtTime(low/2,end); bg.gain.value=.45; bass.connect(bg); bg.connect(gain); bass.start(start); bass.stop(end+.01);
         });
       }
-      setTimeout(()=>{if(restrictionAudio) restrictionAudio.close().catch(()=>{});},850);
+      setTimeout(()=>{if(restrictionAudio) restrictionAudio.close().catch(()=>{});},900);
     } catch (_) {}
     try { tg?.HapticFeedback?.notificationOccurred('error'); } catch (_) {}
   },3000);
