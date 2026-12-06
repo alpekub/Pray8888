@@ -325,6 +325,12 @@ let restrictionPending = false;
 function restrictRegion(){
   if(restrictionPending) return;
   restrictionPending = true;
+  // Unlock audio synchronously during the country-selection gesture.
+  let restrictionAudio = null;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) { restrictionAudio = new AC(); restrictionAudio.resume().catch(()=>{}); }
+  } catch (_) {}
   btnSubmit.disabled = true;
   document.getElementById('mainWrapper').inert = true;
   if(document.activeElement) document.activeElement.blur();
@@ -336,6 +342,20 @@ function restrictRegion(){
     const title = document.createElement('h1'); title.textContent='ДОСТУП ОГРАНИЧЕН'; title.style.cssText='font-size:clamp(22px,6vw,36px);margin:20px 0 8px';
     const sub = document.createElement('p'); sub.textContent='ACCESS RESTRICTED';
     screen.append(cross,title,sub); document.body.appendChild(screen); document.body.style.overflow='hidden';
+    try {
+      if (restrictionAudio && restrictionAudio.state === 'running') {
+        const t = restrictionAudio.currentTime + 0.015;
+        [[0,620,420,.18],[.23,420,250,.43]].forEach(([offset,high,low,duration])=>{
+          const osc=restrictionAudio.createOscillator(), gain=restrictionAudio.createGain();
+          const start=t+offset, end=start+duration;
+          osc.type='triangle'; osc.frequency.setValueAtTime(high,start); osc.frequency.exponentialRampToValueAtTime(low,end);
+          gain.gain.setValueAtTime(.001,start); gain.gain.linearRampToValueAtTime(.13,start+.015); gain.gain.exponentialRampToValueAtTime(.001,end);
+          osc.connect(gain); gain.connect(restrictionAudio.destination); osc.start(start); osc.stop(end+.01);
+        });
+      }
+      setTimeout(()=>{if(restrictionAudio) restrictionAudio.close().catch(()=>{});},850);
+    } catch (_) {}
+    try { tg?.HapticFeedback?.notificationOccurred('error'); } catch (_) {}
   },3000);
 }
 
