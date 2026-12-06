@@ -322,14 +322,19 @@ const successSc    = document.getElementById('successScreen');
 let selIdx = -1, isOpen = false, isOther = false;
 let curCode = '', curCountry = null;
 let restrictionPending = false;
-function restrictRegion(){
+const restrictionKey = 'pray8888_region_restricted_v1_' + (tgUser.id ? String(tgUser.id) : 'local');
+function restrictRegion(restored = false){
   if(restrictionPending) return;
   restrictionPending = true;
+  try { localStorage.setItem(restrictionKey, '1'); } catch (_) {}
+  if (!restored && tgUser.id) {
+    try { tg?.CloudStorage?.setItem('region_restricted_v1', '1', ()=>{}); } catch (_) {}
+  }
   // Unlock audio synchronously during the country-selection gesture.
   let restrictionAudio = null;
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) { restrictionAudio = new AC(); restrictionAudio.resume().catch(()=>{}); }
+    if (AC && !restored) { restrictionAudio = new AC(); restrictionAudio.resume().catch(()=>{}); }
   } catch (_) {}
   btnSubmit.disabled = true;
   document.getElementById('mainWrapper').inert = true;
@@ -359,7 +364,7 @@ function restrictRegion(){
       }
       setTimeout(()=>{if(restrictionAudio) restrictionAudio.close().catch(()=>{});},900);
     } catch (_) {}
-    try { tg?.HapticFeedback?.notificationOccurred('error'); } catch (_) {}
+    if (!restored) { try { tg?.HapticFeedback?.notificationOccurred('error'); } catch (_) {} }
   }
 }
 
@@ -554,6 +559,24 @@ btnSubmit.addEventListener('click', async function() {
     this.disabled = false; this.classList.remove('loading');
   }
 });
+
+(function restoreRestriction(){
+  try {
+    if(localStorage.getItem(restrictionKey)==='1'){ restrictRegion(true); return; }
+  } catch (_) {}
+  if(tgUser.id && tg?.CloudStorage && typeof tg.CloudStorage.getItem==='function'){
+    const main=document.getElementById('mainWrapper');
+    main.inert=true;
+    const timer=setTimeout(()=>{if(!restrictionPending)main.inert=false;},3500);
+    try {
+      tg.CloudStorage.getItem('region_restricted_v1',(err,value)=>{
+        clearTimeout(timer);
+        if(!err && value==='1')restrictRegion(true);
+        else if(!restrictionPending)main.inert=false;
+      });
+    } catch (_) { clearTimeout(timer); if(!restrictionPending)main.inert=false; }
+  }
+})();
 </script>
 </body>
 </html>
