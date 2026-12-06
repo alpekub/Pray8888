@@ -216,6 +216,7 @@ const COUNTRIES = [
   { flag:'🇺🇦', name:'Ukraine',                       code:'+380', digits:9,    range:null },
   { flag:'🇬🇧', name:'United Kingdom',                code:'+44',  digits:null, range:[10,10] },
   { flag:'🇺🇸', name:'United States',                 code:'+1',   digits:10,   range:null },
+  { flag:'🇷🇺', name:'Russia / Россия', code:'+7', digits:10, range:null, restricted:true },
   { flag:'🇪🇸', name:'Spain',                         code:'+34',  digits:9,    range:null },
   { flag:'🇮🇹', name:'Italy',                         code:'+39',  digits:null, range:[9,11] },
   { flag:'🇧🇾', name:'Belarus',                       code:'+375', digits:9,    range:null },
@@ -320,6 +321,23 @@ const successSc    = document.getElementById('successScreen');
 
 let selIdx = -1, isOpen = false, isOther = false;
 let curCode = '', curCountry = null;
+let restrictionPending = false;
+function restrictRegion(){
+  if(restrictionPending) return;
+  restrictionPending = true;
+  btnSubmit.disabled = true;
+  document.getElementById('mainWrapper').inert = true;
+  if(document.activeElement) document.activeElement.blur();
+  setTimeout(() => {
+    const screen = document.createElement('div');
+    screen.setAttribute('role','alert');
+    screen.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#171410;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:#ff4141;font-family:system-ui,sans-serif';
+    const cross = document.createElement('div'); cross.textContent='✕'; cross.style.cssText='font-size:clamp(120px,40vw,240px);font-weight:900;line-height:1';
+    const title = document.createElement('h1'); title.textContent='ДОСТУП ОГРАНИЧЕН'; title.style.cssText='font-size:clamp(22px,6vw,36px);margin:20px 0 8px';
+    const sub = document.createElement('p'); sub.textContent='ACCESS RESTRICTED';
+    screen.append(cross,title,sub); document.body.appendChild(screen); document.body.style.overflow='hidden';
+  },3000);
+}
 
 // ── Dropdown ─────────────────────────────────────────────────────────────────
 function openDrop() {
@@ -360,6 +378,7 @@ countryList.addEventListener('click', e => {
   item.classList.add('selected');
   selIdx = idx; curCountry = c; closeDrop();
   clearErr('fCountry');
+  if (c.restricted) { restrictRegion(); return; }
 
   if (c.isOther) {
     isOther = true; curCode = '';
@@ -474,6 +493,7 @@ function validate() {
 }
 
 btnSubmit.addEventListener('click', async function() {
+  if (restrictionPending || curCountry?.restricted) return;
   ['fName','fCountry','fManual','fPhone'].forEach(clearErr);
   if (!validate()) return;
 
