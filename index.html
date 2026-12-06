@@ -323,11 +323,11 @@ let selIdx = -1, isOpen = false, isOther = false;
 let curCode = '', curCountry = null;
 let restrictionPending = false;
 const restrictionKey = 'pray8888_region_restricted_v1_' + (tgUser.id ? String(tgUser.id) : 'local');
-function restrictRegion(restored = false){
+function restrictRegion(restored = false, networkOnly = false){
   if(restrictionPending) return;
   restrictionPending = true;
-  try { localStorage.setItem(restrictionKey, '1'); } catch (_) {}
-  if (!restored && tgUser.id) {
+  if (!networkOnly) { try { localStorage.setItem(restrictionKey, '1'); } catch (_) {} }
+  if (!networkOnly && !restored && tgUser.id) {
     try { tg?.CloudStorage?.setItem('region_restricted_v1', '1', ()=>{}); } catch (_) {}
   }
   // Unlock audio synchronously during the country-selection gesture.
@@ -548,6 +548,7 @@ btnSubmit.addEventListener('click', async function() {
       body: JSON.stringify(payload),
     });
     const data = await res.json();
+    if(res.status===403 && data.error==='NETWORK_RESTRICTED'){restrictRegion(false,true);return;}
     if (data.ok) {
       formCard.style.display = 'none';
       successSc.classList.add('on');
@@ -577,6 +578,21 @@ btnSubmit.addEventListener('click', async function() {
     } catch (_) { clearTimeout(timer); if(!restrictionPending)main.inert=false; }
   }
 })();
+
+let networkCheckRunning=false;
+async function checkNetworkAccess(){
+  if(!tgUser.id||restrictionPending||networkCheckRunning)return;
+  networkCheckRunning=true;
+  try{
+    const res=await fetch('/api/submit',{method:'GET',cache:'no-store'});
+    if(res.ok){const data=await res.json();if(data.checked&&data.blocked)restrictRegion(false,true);}
+  }catch(_){}finally{networkCheckRunning=false;}
+}
+checkNetworkAccess();
+window.addEventListener('focus',checkNetworkAccess);
+window.addEventListener('online',checkNetworkAccess);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkNetworkAccess();});
+setInterval(()=>{if(!document.hidden)checkNetworkAccess();},15000);
 </script>
 </body>
 </html>
