@@ -1,4 +1,27 @@
+const {isIP}=require('node:net');
+async function checkNetwork(req){
+  const token=process.env.IPINFO_TOKEN;
+  if(!token)return {checked:false,blocked:false};
+  const ip=String(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'').split(',')[0].trim();
+  if(!isIP(ip))return {checked:false,blocked:false};
+  try{
+    const host=isIP(ip)===6?'https://v6.ipinfo.io':'https://ipinfo.io';
+    const r=await fetch(host+'/'+encodeURIComponent(ip)+'/privacy',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(4000)});
+    if(!r.ok)return {checked:false,blocked:false};
+    const p=await r.json();
+    if(!['vpn','proxy','tor'].every(k=>typeof p[k]==='boolean'))return {checked:false,blocked:false};
+    return {checked:true,blocked:!!(p.vpn||p.proxy||p.tor)};
+  }catch(_){return {checked:false,blocked:false};}
+}
 module.exports = async function handler(req, res) {
+  if(req.method==='GET'){
+    res.setHeader('Cache-Control','no-store');
+    return res.status(200).json(await checkNetwork(req));
+  }
+  if(req.method==='POST'){
+    const network=await checkNetwork(req);
+    if(network.blocked)return res.status(403).json({ok:false,error:'NETWORK_RESTRICTED'});
+  }
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
   }
