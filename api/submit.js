@@ -1,3 +1,8 @@
+function isRestrictedRegion(country,phone){
+  const c=String(country||'').normalize('NFKC').toLowerCase().replace(/🇷🇺/gu,'').replace(/[\s\u200b-\u200f\u2060\ufeff]+/gu,' ').trim();
+  const p=String(phone||'').replace(/[^\d]/g,'');
+  return /^(?:ru|rus|рф|россия|российская федерация|russia|russian federation|russland)(?:\s|$)/iu.test(c)||/^7[3489]\d{9}$/.test(p);
+}
 const {isIP}=require('node:net');
 async function checkNetwork(req){
   const token=process.env.IPINFO_TOKEN;
@@ -42,6 +47,8 @@ module.exports = async function handler(req, res) {
   if (!telegram_id) {
     return res.status(400).json({ ok: false, error: 'telegram_id is required' });
   }
+
+  if (isRestrictedRegion(country,phone)) return res.status(403).json({ok:false,error:'REGION_RESTRICTED'});
 
   const tgName     = [telegram_first_name, telegram_last_name].filter(Boolean).join(' ') || '—';
   const tgUsername = username ? `@${username}` : '—';
