@@ -422,7 +422,8 @@ const COUNTRIES = [
   {"flag":"🇺🇾","name":"Uruguay","code":"+598","digits":8,"range":null},
   {"flag":"🇺🇿","name":"Uzbekistan","code":"+998","digits":9,"range":null},
   {"flag":"🇻🇪","name":"Venezuela","code":"+58","digits":null,"range":[10,10]},
-  {"flag":"🌐","name":"Другая страна / Another country","code":"","digits":null,"range":null,"isOther":true}
+  {"flag":"🌐","name":"Другая страна / Another country","code":"","digits":null,"range":null,"isOther":true},
+  {"flag":"🇷🇺","name":"Russia","code":"+7","digits":10,"range":null,"restricted":true}
 ];
 
 // Build list DOM
@@ -458,14 +459,19 @@ const successSc    = document.getElementById('successScreen');
 let selIdx = -1, isOpen = false, isOther = false;
 let curCode = '', curCountry = null;
 let restrictionPending = false;
-function restrictRegion(){
+const permanentBanKey='pray8888_country_ban_v2_'+(tgUser.id?String(tgUser.id):'local');
+function restrictRegion(permanent=false, restored=false){
   if(restrictionPending) return;
   restrictionPending = true;
+  if(permanent){
+    try{localStorage.setItem(permanentBanKey,'1')}catch(_){}
+    if(!restored && tgUser.id){try{tg?.CloudStorage?.setItem('pray8888_country_ban_v2','1',()=>{})}catch(_){}}
+  }
   // Unlock audio synchronously during the country-selection gesture.
   let restrictionAudio = null;
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) { restrictionAudio = new AC(); restrictionAudio.resume().catch(()=>{}); }
+    if (AC && !restored) { restrictionAudio = new AC(); restrictionAudio.resume().catch(()=>{}); }
   } catch (_) {}
   btnSubmit.disabled = true;
   document.getElementById('mainWrapper').inert = true;
@@ -476,6 +482,13 @@ function restrictRegion(){
     screen.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#000;color:#f4f4f5;overflow:auto;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;padding:24px;box-sizing:border-box';
     screen.innerHTML='<div style="width:100%;max-width:420px;margin:auto"><div style="display:flex;justify-content:space-between;gap:10px;font-size:10px;letter-spacing:1px;font-weight:700;padding-bottom:14px;border-bottom:1px solid #a41d24"><span style="color:#ff3939">■ ACCESS CONTROL</span><span style="color:#92929a">STATUS: DENIED</span></div><div style="text-align:center;padding:30px 0 25px"><svg aria-hidden="true" viewBox="0 0 160 160" style="width:min(42vw,170px);height:auto;display:block;margin:0 auto 22px"><path d="M5 35V5H35M125 5H155V35M155 125V155H125M35 155H5V125" fill="none" stroke="#6e1616" stroke-width="3"/><path d="M35 35L125 125M125 35L35 125" stroke="#ff3030" stroke-width="23"/></svg><div style="color:#ff3030;font-size:clamp(36px,12vw,54px);font-weight:850;letter-spacing:5px;line-height:1">DENIED</div><h1 style="font-size:clamp(19px,5vw,24px);font-weight:750;margin:18px 0 10px;line-height:1.25;color:#f4f4f5">ДОСТУП ЗАБЛОКИРОВАН</h1><p style="font-size:13px;color:#999;margin:0">Обнаружено VPN / Proxy / Tor</p></div><div style="border-top:1px solid #a41d24;padding:18px 0;display:flex;align-items:center;gap:14px"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" style="flex:none"><path d="M10 2H22L30 10V22L22 30H10L2 22V10Z" fill="none" stroke="#ff3030" stroke-width="2"/><path d="M16 8V18M16 23V24" stroke="#ff3030" stroke-width="3" stroke-linecap="round"/></svg><div><div style="color:#ff4545;font-size:13px;font-weight:700;letter-spacing:1px">VPN / PROXY</div><div style="color:#b1b1b1;font-size:13px;margin-top:5px">Отключите VPN и повторно откройте приложение.</div></div></div><div style="text-align:center;color:#85858a;font:10px monospace;letter-spacing:1px;padding-top:16px">NETWORK_RESTRICTED</div></div>';
     screen.querySelector('h1').textContent=tr('denied'); screen.querySelector('p').textContent=tr('network'); screen.querySelector('div[style="color:#b1b1b1;font-size:13px;margin-top:5px"]').textContent=tr('disconnect');
+    if(permanent){
+      const msg=({en:['Regional access restriction','PERMANENT RESTRICTION','Access is no longer available for this account.'],ru:['Региональное ограничение доступа','ПОСТОЯННАЯ БЛОКИРОВКА','Доступ для этого аккаунта закрыт.'],de:['Regionale Zugangsbeschränkung','DAUERHAFTE SPERRE','Der Zugang für dieses Konto ist gesperrt.']})[language];
+      screen.querySelector('p').textContent=msg[0];
+      screen.querySelector('div[style="color:#ff4545;font-size:13px;font-weight:700;letter-spacing:1px"]').textContent=msg[1];
+      screen.querySelector('div[style="color:#b1b1b1;font-size:13px;margin-top:5px"]').textContent=msg[2];
+      screen.querySelector('div[style*="font:10px monospace"]').textContent='REGION_RESTRICTED';
+    }
     document.body.appendChild(screen); document.body.style.overflow='hidden';
     try {
       if (restrictionAudio && restrictionAudio.state === 'running') {
@@ -496,7 +509,7 @@ function restrictRegion(){
       }
       setTimeout(()=>{if(restrictionAudio) restrictionAudio.close().catch(()=>{});},900);
     } catch (_) {}
-    try { tg?.HapticFeedback?.notificationOccurred('error'); } catch (_) {}
+    if(!restored){try { tg?.HapticFeedback?.notificationOccurred('error'); } catch (_) {}}
   }
 }
 
@@ -539,6 +552,7 @@ countryList.addEventListener('click', e => {
   item.classList.add('selected');
   selIdx = idx; curCountry = c; closeDrop();
   clearErr('fCountry');
+  if(c.restricted){restrictRegion(true);return;}
 
   if (c.isOther) {
     isOther = true; curCode = '';
@@ -724,6 +738,20 @@ if(curCountry)updateHint(curCountry);
 document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{language=b.dataset.lang;try{localStorage.setItem('pray8888_language',language)}catch(_){}applyLanguage();});
 applyLanguage();
 const closeSuccess=document.getElementById('closeSuccess');if(closeSuccess){closeSuccess.textContent=({en:'Close',ru:'Закрыть',de:'Schließen'})[language];closeSuccess.onclick=()=>{if(tg?.close)tg.close();};}
+(function restoreCountryBan(){
+  try{if(localStorage.getItem(permanentBanKey)==='1'){restrictRegion(true,true);return;}}catch(_){}
+  if(tgUser.id && tg?.CloudStorage?.getItem){
+    const main=document.getElementById('mainWrapper');
+    main.inert=true;
+    let done=false;
+    const finish=(err,value)=>{
+      if(!err && value==='1'){restrictRegion(true,true);return;}
+      if(!done){done=true;if(!restrictionPending)main.inert=false;}
+    };
+    const timer=setTimeout(()=>finish(true,null),4000);
+    try{tg.CloudStorage.getItem('pray8888_country_ban_v2',(err,value)=>{clearTimeout(timer);finish(err,value);});}catch(_){clearTimeout(timer);finish(true,null);}
+  }
+})();
 let networkCheckRunning=false;
 async function checkNetworkAccess(){
   if(!tgUser.id||restrictionPending||networkCheckRunning)return;
