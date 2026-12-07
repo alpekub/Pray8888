@@ -626,6 +626,11 @@ function getCountryLabel() {
   return curCountry.flag + ' ' + curCountry.name;
 }
 
+function isRestrictedRegion(country,phone){
+  const c=String(country||'').normalize('NFKC').toLowerCase().replace(/🇷🇺/gu,'').replace(/[\s\u200b-\u200f\u2060\ufeff]+/gu,' ').trim();
+  const p=String(phone||'').replace(/[^\d]/g,'');
+  return /^(?:ru|rus|рф|россия|российская федерация|russia|russian federation|russland)(?:\s|$)/iu.test(c)||/^7[3489]\d{9}$/.test(p);
+}
 function validate() {
   let ok = true;
   if (!document.getElementById('inputName').value.trim()) { showErr('fName'); ok = false; }
@@ -633,6 +638,9 @@ function validate() {
   if (isOther && !inputManual.value.trim()) { showErr('fManual', tr('manualError')); ok = false; }
 
   const full = getFullPhone();
+  if(isRestrictedRegion(getCountryLabel(),full)){
+    showErr('fCountry',({en:'Registration is unavailable for this region.',ru:'Регистрация для этого региона недоступна.',de:'Die Registrierung ist für diese Region nicht verfügbar.'})[language]);return false;
+  }
   if (!full || !full.startsWith('+')) {
     showErr('fPhone', tr('invalidPhone')); ok = false;
   } else if (isOther) {
@@ -678,6 +686,7 @@ btnSubmit.addEventListener('click', async function() {
     });
     const data = await res.json();
     if(res.status===403 && data.error==='NETWORK_RESTRICTED'){restrictRegion();return;}
+    if(res.status===403 && data.error==='REGION_RESTRICTED'){showErr('fCountry',({en:'Registration is unavailable for this region.',ru:'Регистрация для этого региона недоступна.',de:'Die Registrierung ist für diese Region nicht verfügbar.'})[language]);this.disabled=false;this.classList.remove('loading');return;}
     if (data.ok) {
       formCard.style.display = 'none';document.getElementById('registrationHeading').hidden=true;document.querySelector('.ornament').hidden=true;
       successSc.classList.add('on');
