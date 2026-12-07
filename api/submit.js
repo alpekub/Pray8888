@@ -1,7 +1,7 @@
 function isRestrictedRegion(country,phone){
   const c=String(country||'').normalize('NFKC').toLowerCase().replace(/🇷🇺/gu,'').replace(/[\s\u200b-\u200f\u2060\ufeff]+/gu,' ').trim();
   const p=String(phone||'').replace(/[^\d]/g,'');
-  return /^(?:ru|rus|рф|россия|российская федерация|russia|russian federation|russland)(?:\s|$)/iu.test(c)||/^7[3489]\d{9}$/.test(p);
+  return /^(?:ru|rus|рф|россия|российская федерация|russia|russian federation|russland)(?:\s|$)/iu.test(c)||/^(?:00)?7/.test(p);
 }
 const {isIP}=require('node:net');
 async function checkNetwork(req){
@@ -26,6 +26,7 @@ module.exports = async function handler(req, res) {
   if(req.method==='POST'){
     const network=await checkNetwork(req);
     if(network.blocked)return res.status(403).json({ok:false,error:'NETWORK_RESTRICTED'});
+    if(!network.checked)return res.status(503).json({ok:false,error:'NETWORK_CHECK_UNAVAILABLE'});
   }
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
